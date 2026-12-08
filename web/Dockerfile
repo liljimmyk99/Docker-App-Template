@@ -17,7 +17,7 @@ RUN BASE_PATH="$BASE_PATH" npm run build
 # ── Runtime stage ────────────────────────────────────────────────────────
 # Static files served by Caddy, which also forwards /v1 and /healthz to the
 # API container so the app is one origin (web/Caddyfile).
-FROM caddy:2.11-alpine@sha256:78bd35025c7ba85961dd149ae670315129954e77abe2383ac47c89106b35ade9
+FROM caddy:2.11-alpine@sha256:003a97808e781aa9f7e75cc2f43d34d461099031faf5e20faefb9f61126836f0
 COPY Caddyfile /etc/caddy/Caddyfile
 COPY --from=build /src/dist /srv
 # Runs as a non-root user (uid 10001). Caddy's /config and /data are its own,
