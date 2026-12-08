@@ -1,0 +1,30 @@
+# Serves the built SPA inside the web container, over plain HTTP. TLS and the
+# security headers are the job of whatever proxy is in front
+# (deploy/template-app.caddy). Listens on :8080 because the container runs as
+# a non-root user with every capability dropped, which can't bind ports below 1024.
+{
+	# No admin API and no automatic HTTPS inside the container.
+	admin off
+	auto_https off
+}
+
+:8080 {
+	# The API is a separate container; forwarding it here keeps the app on one
+	# origin whether or not a proxy sits in front (e.g. http://127.0.0.1:8180).
+	@api path /v1/* /healthz
+	handle @api {
+		reverse_proxy {$API_UPSTREAM:api:8080}
+	}
+
+	handle {
+		root * /srv
+		encode zstd gzip
+		# Hashed build assets can be cached forever; index.html must always be revalidated.
+		@assets path /assets/*
+		header @assets Cache-Control "public, max-age=31536000, immutable"
+		header /index.html Cache-Control "no-cache"
+		# Client-side routes: any path that isn't a file serves the app.
+		try_files {path} /index.html
+		file_server
+	}
+}

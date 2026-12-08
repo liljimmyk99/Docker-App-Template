@@ -1,0 +1,161 @@
+# The API contract: the single source of truth for every request and response
+# shape (api/AGENTS.md). Change this file first, lint it (`make api-lint`),
+# then run `make generate` to regenerate the Go server types
+# (backend/internal/api/openapi.gen.go) and the web client types
+# (web/src/api/schema.gen.ts), then update both sides against them.
+#
+# The template ships two routes so the whole chain works end to end:
+#   GET /healthz  liveness, used by the container health check and the proxies
+#   GET /v1/ping  an example versioned route: query validation, JSON body, Error body
+# TODO(new-app): replace /v1/ping with your first real resource.
+openapi: 3.1.0
+info:
+  title: Template App API
+  version: 0.1.0
+  license:
+    name: Proprietary
+    identifier: LicenseRef-Proprietary
+  summary: The contract between the Go backend and its clients (web, mobile, desktop).
+  description: |
+    Read `/AGENTS.md` and `/api/AGENTS.md` first. This file is the single source of truth
+    for request and response shapes. Change it first, then the backend, then the clients.
+
+    ## Conventions
+
+    - **Money** (if any) is integer minor units (cents); other quantities are integers in a
+      stated unit. Never floats.
+    - **Dates** are calendar dates, `YYYY-MM-DD`, with no time zone.
+    - **Timestamps** are RFC 3339 in UTC and read-only.
+    - **IDs** are opaque strings. Clients must not parse them or assume they are numeric.
+    - **Errors** always use the `Error` body: a stable machine-readable `code` and a human `message`.
+      Clients branch on `code`, never on `message`.
+    - **Limits:** a request body over **1 MB** gets `413 request_too_large`. The reverse proxy may
+      answer an even larger body with a bare `413` and no `Error` body.
+    - **Versioning:** every route except `/healthz` lives under `/v1`.
+    - **Lists** return `{ "items": [...] }`. Lists that can grow large are paginated.
+servers:
+  - url: '{scheme}://{host}'
+    description: The self-hosted API. Locally, `http` and `localhost:8080`; deployed, `https` and the app's hostname.
+    variables:
+      scheme:
+        enum: [https, http]
+        default: https
+      host:
+        default: localhost:8080
+        description: Host and port of the API.
+
+tags:
+  - name: system
+    description: Health check and connectivity. No auth.
+
+paths:
+  /healthz:
+    get:
+      tags: [system]
+      operationId: getHealth
+      summary: Liveness and version
+      description: No auth. The container health check and every proxy in front use it.
+      security: []
+      responses:
+        '200':
+          description: The API is up.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+        '503':
+          description: The API is up but the database is unreachable.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Health' }
+
+  /v1/ping:
+    get:
+      tags: [system]
+      operationId: getPing
+      summary: Example route
+      description: |
+        Answers with a greeting and the server time. It exists to show the whole chain
+        (spec, generated Go handler, generated TypeScript client, the web page and the
+        e2e suite) working; replace it with real resources.
+      security: []
+      parameters:
+        - name: name
+          in: query
+          required: false
+          description: Who to greet. 1–64 characters.
+          schema:
+            type: string
+            minLength: 1
+            maxLength: 64
+      responses:
+        '200':
+          description: The greeting.
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/Ping' }
+        '400':
+          $ref: '#/components/responses/InvalidRequest'
+
+components:
+  responses:
+    InvalidRequest:
+      description: The request is malformed or a field is invalid (`invalid_request`).
+      content:
+        application/json:
+          schema: { $ref: '#/components/schemas/Error' }
+
+  schemas:
+    Error:
+      type: object
+      required: [error]
+      properties:
+        error:
+          type: object
+          required: [code, message]
+          properties:
+            code:
+              type: string
+              description: Stable, machine-readable. Clients branch on this, never on `message`.
+              # Add a code here before any handler returns it.
+              enum:
+                - invalid_request
+                - not_found
+                - request_too_large
+                - not_implemented
+                - internal
+            message:
+              type: string
+              description: Human-readable, safe to show. Never contains user data or internals.
+            details:
+              type: array
+              description: Per-field problems, for `invalid_request`.
+              items:
+                type: object
+                required: [field, issue]
+                properties:
+                  field: { type: string }
+                  issue: { type: string }
+
+    Health:
+      type: object
+      required: [status, version, uptime_seconds]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        version:
+          type: string
+          examples: ['0.1.0+9b006e3']
+        uptime_seconds: { type: integer, minimum: 0 }
+
+    Ping:
+      type: object
+      required: [message, server_time]
+      properties:
+        message:
+          type: string
+          examples: ['Hello, world!']
+        server_time:
+          type: string
+          format: date-time
+          description: RFC 3339, UTC.

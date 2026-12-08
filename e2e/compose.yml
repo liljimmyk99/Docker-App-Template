@@ -1,0 +1,82 @@
+# The e2e stack (e2e/AGENTS.md): the same API and web images as the root
+# docker-compose.yml, behind a test-only Caddy that imports the app's real
+# site block from /deploy. It has its own Compose project, port and volumes,
+# so it never touches your dev stack. `npm test` starts it and removes it.
+#
+#   https://localhost:18443               what the tests use
+#   https://template-app.localhost:18443  a non-localhost name, so HSTS is sent
+name: template-app-e2e
+
+# The same lockdown as the root docker-compose.yml.
+x-hardening: &hardening
+  security_opt:
+    - "no-new-privileges:true"
+  cap_drop:
+    - ALL
+  read_only: true
+
+services:
+  api:
+    <<: *hardening
+    build: ../backend
+    volumes:
+      - api-data:/data
+      - api-backups:/backups
+    tmpfs:
+      - /tmp
+    mem_limit: 512m
+    pids_limit: 256
+    environment:
+      PORT: "8080"
+      DB_PATH: /data/app.db
+      BACKUP_DIR: /backups
+      # Test-only relaxations (rate limits, once the app has them) must
+      # require this flag, never apply in production (docs/security.md).
+      APP_TEST_MODE: "1"
+    expose:
+      - "8080"
+    healthcheck:
+      test: ["CMD", "/api", "healthcheck"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  web:
+    <<: *hardening
+    build: ../web
+    tmpfs:
+      - /config:uid=10001,gid=10001,mode=0700
+      - /data:uid=10001,gid=10001,mode=0700
+    mem_limit: 128m
+    pids_limit: 128
+    expose:
+      - "8080"
+    depends_on:
+      api:
+        condition: service_healthy
+
+  proxy:
+    <<: *hardening
+    image: caddy:2.11@sha256:9c1b76fb701c1f77383d3124d9f626e38bcf83bc1255ed47475d4f2420701d03
+    cap_add:
+      - NET_BIND_SERVICE
+    # No certificate volume: the internal CA is recreated with the stack.
+    tmpfs:
+      - /config
+      - /data
+    mem_limit: 256m
+    pids_limit: 256
+    environment:
+      APP_UPSTREAM: web:8080
+    ports:
+      - "127.0.0.1:18443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - ../deploy/template-app.caddy:/etc/caddy/template-app.caddy:ro
+    depends_on:
+      web:
+        condition: service_started
+
+volumes:
+  api-data:
+  api-backups:

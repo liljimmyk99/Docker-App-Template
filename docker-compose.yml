@@ -1,0 +1,107 @@
+# Template App: the whole stack, an API container and a web container.
+#
+# This base file is all you need on your own machine, and it is also the base
+# every other Compose file in this folder is layered on (pick them with
+# COMPOSE_FILE in .env; see .env.example and docs/deploying.md):
+#
+#   docker-compose.yml               this file: api + web on 127.0.0.1 only
+#   + docker-compose.prod.yml        the Linux server: data and .env on the encrypted /srv volume
+#   + docker-compose.proxy.yml       the stack's own Caddy on 80/443 (standalone server, or LAN testing)
+#   + docker-compose.lan.yml         with proxy.yml: reachable from phones on the local network
+#
+# Ports (always bound to 127.0.0.1, so nothing here is reachable from the
+# network unless a proxy in front publishes it):
+#
+#   web  http://127.0.0.1:8180  the built SPA; it also forwards /v1 and /healthz to the API
+#   api  http://127.0.0.1:8181  the API directly (health checks, debugging)
+#
+# Every container is locked down (docs/security.md): no privilege escalation,
+# no Linux capabilities, a read-only root filesystem with tmpfs or volumes only
+# where it must write, and memory and process limits.
+
+# The Compose project name: prefixes container, network and volume names.
+# scripts/new-app.sh replaces it with your app's slug.
+name: template-app
+
+# YAML anchors shared by every service (merged in with `<<: *hardening`).
+x-hardening: &hardening
+  security_opt:
+    - "no-new-privileges:true" # a process can never gain more privileges than it started with
+  cap_drop:
+    - ALL # no Linux capabilities at all; the proxy adds back only NET_BIND_SERVICE
+  read_only: true # the image's filesystem is immutable; writable paths are tmpfs or volumes below
+
+# Logs rotate: Docker's json-file driver keeps at most 5 files of 10 MB per
+# container, so logs can never fill the disk.
+x-logging: &logging
+  driver: json-file
+  options:
+    max-size: "10m"
+    max-file: "5"
+
+services:
+  # The Go API (backend/). SQLite lives on the api-data volume.
+  api:
+    <<: *hardening
+    logging: *logging
+    build:
+      context: ./backend
+      args:
+        # Stamped into the binary and shown by /healthz.
+        VERSION: ${APP_VERSION:-dev}
+    mem_limit: 512m
+    pids_limit: 256
+    volumes:
+      - api-data:/data # the SQLite file (DB_PATH below)
+      # Nightly snapshots (docs/backups.md). The api-backups volume by default;
+      # on the server, BACKUP_HOST_DIR names a host folder (writable by uid
+      # 65532, the image's nonroot user) so they can be copied off the machine.
+      - ${BACKUP_HOST_DIR:-api-backups}:/backups
+    # SQLite and Go may write temporary files; memory-only, never on disk.
+    tmpfs:
+      - /tmp
+    environment:
+      PORT: "8080"
+      DB_PATH: ${DB_PATH:-/data/app.db}
+      LOG_LEVEL: ${LOG_LEVEL:-info}
+      BACKUP_DIR: /backups
+    ports:
+      - "127.0.0.1:${API_PORT:-8181}:8080"
+    # The distroless image has no shell or curl, so the binary probes itself.
+    healthcheck:
+      test: ["CMD", "/api", "healthcheck"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+    restart: unless-stopped
+
+  # The React app (web/), built into static files served by Caddy. Its
+  # Caddyfile forwards /v1 and /healthz to `api`, so the app is one origin
+  # with or without a proxy in front.
+  web:
+    <<: *hardening
+    logging: *logging
+    build:
+      context: ./web
+      args:
+        # The path the app is served under. "/" unless a shared host serves
+        # several apps on one origin (docker-compose.prod.yml, docs/deploying.md).
+        BASE_PATH: ${BASE_PATH:-/}
+    # Caddy runs as the image's non-root user (uid 10001) on :8080. It keeps
+    # nothing, so its config and data dirs are memory-only.
+    tmpfs:
+      - /config:uid=10001,gid=10001,mode=0700
+      - /data:uid=10001,gid=10001,mode=0700
+    mem_limit: 128m
+    pids_limit: 128
+    ports:
+      - "127.0.0.1:${WEB_PORT:-8180}:8080"
+    depends_on:
+      api:
+        condition: service_healthy
+    restart: unless-stopped
+
+# Named volumes survive `docker compose down` (but not `down -v`).
+volumes:
+  api-data:
+  api-backups:

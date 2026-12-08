@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "web",
+      "runtimeExecutable": "env",
+      "runtimeArgs": ["API_PORT=8091", "scripts/web.sh"],
+      "port": 5173
+    }
+  ]
+}

@@ -1,0 +1,26 @@
+// TypeScript settings for the app, its tests and the build config. tsconfig
+// allows comments. `npm run typecheck` (tsc -b --noEmit) uses it; Vite itself
+// only strips types, so type errors are caught here and in CI.
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    // Strict everywhere, plus unused-code checks.
+    "strict": true,
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "noFallthroughCasesInSwitch": true,
+    "isolatedModules": true,
+    "verbatimModuleSyntax": true,
+    "skipLibCheck": true,
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    // `@/…` is `src/…`, matching vite.config.ts and components.json.
+    "paths": { "@/*": ["./src/*"] },
+    "types": ["vite/client", "vitest/globals", "@testing-library/jest-dom"]
+  },
+  "include": ["src", "vite.config.ts", "eslint.config.js"]
+}

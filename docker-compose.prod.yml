@@ -1,0 +1,27 @@
+# The Linux server's host layout, layered on docker-compose.yml. Turn it on
+# with COMPOSE_FILE in the server's .env:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml                              (behind the shared host proxy)
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.proxy.yml     (standalone, own Caddy)
+#
+# The checkout lives in /opt/stacks/template-app. The database, the proxy's
+# certificates and .env live on the encrypted /srv volume in
+# /srv/template-app (docs/deploying.md, "Encrypted /srv"). The checkout's .env
+# must be a symlink to /srv/template-app/.env, so Compose's ${VAR}
+# interpolation reads the same values the containers get. While /srv is
+# locked the link points at nothing and the stack can't start, which is the
+# point: no data is served from an unencrypted disk.
+#
+# (scripts/new-app.sh renames /srv/template-app to your slug.)
+services:
+  api:
+    env_file: /srv/template-app/.env
+    volumes:
+      # Replaces the api-data volume (same container path). The folder must be
+      # owned by uid 65532, the API image's nonroot user:
+      #   sudo install -d -o 65532 -g 65532 -m 700 /srv/template-app/data
+      - /srv/template-app/data:/data
+
+# The proxy's certificates are not set here: a service that only exists in
+# docker-compose.proxy.yml can't be overridden from a file that may be used
+# without it. Set PROXY_DATA_DIR=/srv/template-app/caddy in .env instead.

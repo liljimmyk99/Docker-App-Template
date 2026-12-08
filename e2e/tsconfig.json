@@ -1,0 +1,16 @@
+// Type-checking for the e2e suite (`npm run typecheck`, also in CI). Playwright
+// runs the .ts files itself, so this never emits anything.
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "types": ["node"],
+    "allowImportingTsExtensions": true
+  },
+  "include": ["**/*.ts"],
+  "exclude": ["node_modules"]
+}

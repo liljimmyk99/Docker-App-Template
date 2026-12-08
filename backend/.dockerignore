@@ -1,0 +1,4 @@
+# Files Docker never sends to the build context: smaller, faster builds, and
+# tests never end up in the image.
+.git
+*_test.go

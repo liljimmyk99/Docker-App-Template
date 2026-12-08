@@ -1,0 +1,54 @@
+# Weekly update PRs for every dependency the project pins (docs/security.md, "Patching").
+# Minor and patch updates are grouped into one PR per ecosystem; majors come one by one,
+# so a breaking upgrade is always its own reviewable change.
+version: 2
+updates:
+  # Go modules (backend/go.mod).
+  - package-ecosystem: gomod
+    directory: /backend
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      go-minor-patch:
+        update-types: [minor, patch]
+
+  # npm packages for the web app and the e2e suite.
+  - package-ecosystem: npm
+    directories: [/web, /e2e]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      npm-minor-patch:
+        update-types: [minor, patch]
+
+  # Dockerfiles: the Go, Node, Caddy and distroless base images (tag and digest).
+  - package-ecosystem: docker
+    directories: [/backend, /web]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      docker-minor-patch:
+        update-types: [minor, patch]
+
+  # The Caddy image in docker-compose.proxy.yml and e2e/compose.yml.
+  - package-ecosystem: docker-compose
+    directories: [/, /e2e]
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      compose-minor-patch:
+        update-types: [minor, patch]
+
+  # The actions in .github/workflows (including the SHA-pinned Trivy action).
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions-minor-patch:
+        update-types: [minor, patch]

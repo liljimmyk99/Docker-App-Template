@@ -1,0 +1,21 @@
+<!doctype html>
+<!--
+  The single HTML page of the app. Vite injects the bundled script and CSS at
+  build time. No inline <script> or <style>: the CSP (deploy/template-app.caddy)
+  only allows files from our own origin.
+-->
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <!-- viewport-fit=cover lets the app use the iPhone's full screen, under the notch. -->
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+    <meta name="color-scheme" content="light dark" />
+    <!-- scripts/new-app.sh sets the title to the app name. -->
+    <title>Template App</title>
+    <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

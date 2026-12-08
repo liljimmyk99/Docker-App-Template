@@ -1,0 +1,42 @@
+# The stack's own proxy (docker-compose.proxy.yml). It terminates HTTPS for
+# DOMAIN and hands everything to the app's site block, which holds the
+# headers, CSP and routing (deploy/template-app.caddy).
+#
+# Where the certificate comes from depends on DOMAIN:
+#   a public name (app.example.com)       Let's Encrypt, automatically (ports 80/443 open)
+#   localhost, LAN IPs, *.local names     Caddy's internal CA (docs/lan-testing.md)
+#   a tailnet name (*.ts.net)             files from `tailscale cert`, via TLS_DIR (docs/deploying.md)
+{
+	# Let's Encrypt contact. The default only keeps the Caddyfile parsing when
+	# no public name is used; it is never sent anywhere then.
+	email {$ACME_EMAIL:admin@localhost}
+
+	# Clients send no server name (SNI) when they connect by IP address (a phone
+	# on the LAN), so Caddy would not know which certificate to present.
+	# docker-compose.lan.yml sets DEFAULT_SNI to the LAN IP.
+	default_sni {$DEFAULT_SNI:localhost}
+
+	# Caddy would try to install its internal CA's root into the container's
+	# own trust store, which is pointless and fails on the read-only filesystem.
+	# Devices are told to trust it separately (docs/lan-testing.md).
+	skip_install_trust
+
+	# Slow clients (Slowloris) are cut off here, at the edge. No write timeout,
+	# so a long download or event stream isn't cut off; the API sets its own
+	# write deadlines per route.
+	servers {
+		timeouts {
+			read_header 10s
+			read_body 2m
+			idle 2m
+		}
+	}
+}
+
+{$DOMAIN} {
+	# Tailnet-only host: TLS_DIR is mounted at /certs and holds a tls.caddy
+	# naming the `tailscale cert` files. An empty folder matches nothing.
+	import /certs/*.caddy
+
+	import /etc/caddy/template-app.caddy
+}

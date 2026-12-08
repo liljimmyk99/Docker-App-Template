@@ -1,0 +1,13 @@
+# Trivy findings we accept for now (the "Trivy" steps in .github/workflows/ci.yml).
+# Empty in a new app. Each accepted finding must be scoped to one binary and
+# must expire, so CI fails again on that date if the fix still hasn't landed.
+# Record every entry under "Accepted risks" in docs/security.md too.
+#
+# Format:
+#   vulnerabilities:
+#     - id: CVE-2026-12345
+#       paths:
+#         - usr/bin/caddy             # the one binary it was found in
+#       expired_at: 2027-01-31        # CI fails again after this date
+#       statement: Why it doesn't reach us, and what will fix it.
+vulnerabilities: []

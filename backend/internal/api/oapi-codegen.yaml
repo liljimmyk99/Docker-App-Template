@@ -1,0 +1,15 @@
+# oapi-codegen config for openapi.gen.go. Run `make generate` after editing.
+package: api
+generate:
+  models: true # Go structs for every schema
+  std-http-server: true # routing with the standard library's net/http (no chi or echo)
+  strict-server: true # typed request/response objects per operation, so handlers never touch JSON
+output: openapi.gen.go
+output-options:
+  # Nullable fields become nullable.Nullable[T], so a PATCH can tell
+  # "field omitted" from "field sent as null".
+  nullable-type: true
+compatibility:
+  # Enum constants are always TypeName + Value (ErrorErrorCodeNotFound), so
+  # adding a schema never renames existing constants.
+  always-prefix-enum-values: true

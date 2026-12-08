@@ -1,0 +1,31 @@
+# Reach the app from other devices on your local network (a phone, a tablet,
+# another computer). Layer it on docker-compose.proxy.yml:
+#
+#   COMPOSE_FILE=docker-compose.yml:docker-compose.proxy.yml:docker-compose.lan.yml
+#
+# You rarely set this by hand: `scripts/web.sh --lan` finds this machine's LAN
+# addresses, fills in LAN_SITES and LAN_DEFAULT_SNI, and starts the stack
+# (docs/lan-testing.md). The same file also serves a home-LAN server: set
+# PROXY_BIND_IP to the server's LAN address and the ports to 80/443.
+#
+# Caddy issues certificates for IP addresses and *.local names from its own
+# internal CA, so phones warn until they trust that root once
+# (docs/lan-testing.md shows how to install it on iOS).
+#
+# Anyone on the same network can reach the app while this runs. Use trusted
+# networks only.
+services:
+  proxy:
+    environment:
+      # Site addresses Caddy serves: localhost plus every LAN name, e.g.
+      # "localhost, 192.168.1.20, my-mac.local".
+      DOMAIN: localhost, ${LAN_SITES:?set LAN_SITES, e.g. 192.168.1.20 (scripts/web.sh --lan sets it)}
+      # Clients that connect by IP address send no server name (SNI), so Caddy
+      # would not know which certificate to present. This one is used for them.
+      DEFAULT_SNI: ${LAN_DEFAULT_SNI:-localhost}
+    # !override replaces proxy.yml's port list instead of appending to it.
+    # By default: every interface, on 8080/8443, so it doesn't clash with
+    # anything already on 80/443 on a laptop.
+    ports: !override
+      - "${PROXY_BIND_IP:-0.0.0.0}:${LAN_HTTP_PORT:-8080}:80"
+      - "${PROXY_BIND_IP:-0.0.0.0}:${LAN_HTTPS_PORT:-8443}:443"

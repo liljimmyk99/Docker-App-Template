@@ -1,0 +1,79 @@
+# Template App's site block BODY: everything inside `<site address> { ... }`
+# that the app needs from whatever reverse proxy is in front of it. It is the
+# single place the security headers and CSP live, and three things import it:
+#
+#   1. the shared host's Caddy on the Linux server:
+#        template-app.<tailnet>.ts.net {
+#        	import /opt/stacks/template-app/deploy/template-app.caddy
+#        }
+#   2. the stack's own proxy (deploy/Caddyfile, docker-compose.proxy.yml)
+#   3. the e2e stack's proxy (e2e/Caddyfile), so what the tests check is what is served
+#
+# A change to a header or the CSP updates docs/security.md in the same change.
+#
+# APP_UPSTREAM is where requests go: the web container, which forwards /v1
+# and /healthz to the API itself. On the shared host that's its published
+# 127.0.0.1 port (the default); inside Compose it's web:8080.
+# scripts/new-app.sh renames this file to <slug>.caddy.
+
+# Access log: one JSON line per request to stdout. Query strings are cut from
+# the URI (they can carry user data), credentials and the Referer (the full
+# previous URL) are dropped, so no token or user data is kept in logs.
+log {
+	output stdout
+	format filter {
+		wrap json
+		request>uri regexp \?.*$ ""
+		request>headers>Authorization delete
+		request>headers>Cookie delete
+		request>headers>Referer delete
+		resp_headers>Set-Cookie delete
+	}
+}
+
+# HSTS: once a browser has seen this, it refuses plain HTTP to the host for a
+# year, so a first visit can't be downgraded. Not sent for localhost, where
+# browsers would apply it to every local server on any port.
+@hsts not host localhost
+header @hsts Strict-Transport-Security "max-age=31536000"
+
+# Browser security headers on every response (docs/security.md). Deferred, so
+# they are applied as the response is written and win over the upstream's own.
+#
+# Content-Security-Policy, one directive per concern:
+#   script-src       our bundle only (no inline script, no eval)
+#   connect-src      the API, which is the same origin
+#   style-src        our CSS only (no inline <style>; see web/AGENTS.md before adding Radix Select or Sonner)
+#   font-src         self-hosted fonts only
+#   img-src          our images and data: URIs (small inlined icons)
+#   frame-ancestors  no other site may frame the app (clickjacking)
+# A new origin (a CDN, an analytics host) means changing the policy here, on purpose.
+header {
+	defer
+	Content-Security-Policy "default-src 'self'; script-src 'self'; connect-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'none'"
+	# frame-ancestors for browsers that predate it.
+	X-Frame-Options "DENY"
+	X-Content-Type-Options "nosniff"
+	Referrer-Policy "strict-origin-when-cross-origin"
+	Permissions-Policy "camera=(), microphone=(), geolocation=(), payment=()"
+	Cross-Origin-Opener-Policy "same-origin"
+	Cross-Origin-Resource-Policy "same-origin"
+	# Server and Via name Caddy; nothing gains from knowing that.
+	-Server
+	-Via
+}
+
+# User data must never sit in the browser's or any shared cache.
+@api path /v1/* /healthz
+header @api {
+	defer
+	Cache-Control "no-store"
+}
+
+# A backstop for the API's own body cap (1 MB, backend/internal/http/limits.go),
+# which answers with the JSON error body; Caddy's own 413 has none.
+request_body @api {
+	max_size 12MiB
+}
+
+reverse_proxy {$APP_UPSTREAM:127.0.0.1:8180}

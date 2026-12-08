@@ -1,0 +1,44 @@
+# Secrets and local settings: never committed. .env.example is the template.
+.env
+.env.*
+!.env.example
+secrets/
+.DS_Store
+# Certificates and keys (e.g. Caddy's local root exported for phones, docs/lan-testing.md)
+*.crt
+*.key
+*.pem
+
+# Node: dependencies, builds, coverage (web/ and e2e/)
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+
+# SQLite files anywhere (dev databases, test leftovers)
+*.db
+*.db-wal
+*.db-shm
+
+# scripts/ output: the locally built API binary, dev database, logs
+.local/
+
+# Playwright output (e2e/)
+e2e/test-results/
+e2e/playwright-report/
+e2e/.auth/
+
+# Native apps (mobile/, desktop/): Tuist generates the Xcode project and
+# workspace; Local.xcconfig holds this machine's server URL and signing team.
+mobile/*.xcodeproj/
+mobile/*.xcworkspace/
+mobile/Derived/
+mobile/Config/Local.xcconfig
+desktop/*.xcodeproj/
+desktop/*.xcworkspace/
+desktop/Derived/
+desktop/Config/Local.xcconfig
+xcuserdata/
+
+# Claude Code worktrees
+.claude/worktrees/

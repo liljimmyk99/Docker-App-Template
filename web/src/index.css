@@ -1,0 +1,121 @@
+/*
+ * Global styles: Tailwind CSS v4, the self-hosted font, and the design tokens.
+ *
+ * Tokens are CSS variables (--background, --primary, …) set for light and dark
+ * below. `@theme inline` names them for Tailwind, so `bg-card`,
+ * `text-muted-foreground` and `border-input` resolve to var(--card) etc.
+ * shadcn/ui components use these names, so restyling the app is a token change.
+ * TODO(new-app): replace these neutral values with the app's own palette.
+ *
+ * Fonts are bundled from @fontsource (CSP: font-src 'self', no Google Fonts).
+ */
+@import "tailwindcss";
+@import "@fontsource-variable/inter";
+
+:root {
+  --radius: 0.625rem;
+  --font-sans: "Inter Variable", ui-sans-serif, system-ui, sans-serif;
+
+  --background: #ffffff;
+  --foreground: #0a0a0b;
+  --card: #fafafa;
+  --card-foreground: #0a0a0b;
+  --primary: #2563eb;
+  --primary-foreground: #ffffff;
+  --secondary: #f4f4f5;
+  --secondary-foreground: #18181b;
+  --muted: #f4f4f5;
+  --muted-foreground: #52525b;
+  --accent: #f4f4f5;
+  --accent-foreground: #18181b;
+  --destructive: #dc2626;
+  --destructive-foreground: #ffffff;
+  --border: #e4e4e7;
+  --input: #d4d4d8;
+  --ring: #2563eb;
+}
+
+/* Follows the system setting. Add a data-theme switch here if the app gets a theme picker. */
+@media (prefers-color-scheme: dark) {
+  :root {
+    --background: #0a0c10;
+    --foreground: #eceef2;
+    --card: #11141a;
+    --card-foreground: #eceef2;
+    --primary: #60a5fa;
+    --primary-foreground: #0a0c10;
+    --secondary: #1c212b;
+    --secondary-foreground: #eceef2;
+    --muted: #171b23;
+    --muted-foreground: #949cae;
+    --accent: #1c212b;
+    --accent-foreground: #eceef2;
+    --destructive: #f2555a;
+    --destructive-foreground: #1a0405;
+    --border: #242a36;
+    --input: #2e3543;
+    --ring: #60a5fa;
+  }
+}
+
+@theme inline {
+  --font-sans: var(--font-sans);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-card: var(--card);
+  --color-card-foreground: var(--card-foreground);
+  --color-primary: var(--primary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-secondary: var(--secondary);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-muted: var(--muted);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-accent: var(--accent);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-border: var(--border);
+  --color-input: var(--input);
+  --color-ring: var(--ring);
+}
+
+/* App-wide element defaults, after Tailwind's reset. Every utility still wins. */
+@layer base {
+  *,
+  ::before,
+  ::after {
+    border-color: var(--border);
+  }
+
+  body {
+    font-family: var(--font-sans);
+    color: var(--foreground);
+    background: var(--background);
+    -webkit-font-smoothing: antialiased;
+    min-height: 100dvh;
+  }
+
+  /* A visible focus ring for keyboard users on anything that isn't a shadcn
+     component (those draw their own). */
+  :where(:not([data-slot])):focus-visible {
+    outline: 2px solid var(--ring);
+    outline-offset: 2px;
+  }
+
+  /* Respect reduced motion for every animation and transition. */
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+}

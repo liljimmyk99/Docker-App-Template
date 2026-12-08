@@ -1,0 +1,6 @@
+# Lint findings intentionally ignored (read by `redocly lint`). Keep each one
+# explained; never add one just to make the lint pass.
+openapi.yaml:
+  # /healthz takes no input and no auth, so it has no meaningful 4xx response.
+  operation-4xx-response:
+    - '#/paths/~1healthz/get/responses'

@@ -1,0 +1,10 @@
+# Redocly CLI config for linting openapi.yaml. From this folder run:
+#   npx @redocly/cli lint        (or `make api-lint` from the repo root)
+# recommended-strict reports every rule as an error, so warnings fail the lint
+# too. Intentional exceptions go in .redocly.lint-ignore.yaml with a reason.
+extends:
+  - recommended-strict
+
+apis:
+  main:
+    root: ./openapi.yaml

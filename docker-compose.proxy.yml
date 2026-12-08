@@ -1,0 +1,67 @@
+# The stack's own reverse proxy (Caddy), layered on docker-compose.yml. Use it
+# when nothing else terminates HTTPS in front of the app:
+#
+#   - a standalone Linux server with a public DOMAIN (Let's Encrypt), or a
+#     tailnet-only one (`tailscale cert` files in TLS_DIR, docs/deploying.md):
+#       COMPOSE_FILE=docker-compose.yml:docker-compose.prod.yml:docker-compose.proxy.yml
+#   - testing from a phone on your LAN: add docker-compose.lan.yml too
+#     (scripts/web.sh --lan does this for you, docs/lan-testing.md).
+#
+# Skip it on the shared host: there the host's own Caddy imports
+# deploy/template-app.caddy and talks to the web container on 127.0.0.1.
+#
+# deploy/Caddyfile wraps the same site block (deploy/template-app.caddy) that
+# the shared host and the e2e suite use, so the headers and CSP are identical
+# everywhere.
+services:
+  proxy:
+    # Same lockdown as docker-compose.yml (anchors don't cross files, so it's repeated).
+    security_opt:
+      - "no-new-privileges:true"
+    cap_drop:
+      - ALL
+    cap_add:
+      - NET_BIND_SERVICE # binds 80 and 443 inside the container
+    read_only: true
+    logging:
+      driver: json-file
+      options:
+        max-size: "10m"
+        max-file: "5"
+    # Pinned by digest, like every image here; Dependabot bumps it.
+    image: caddy:2.11@sha256:9c1b76fb701c1f77383d3124d9f626e38bcf83bc1255ed47475d4f2420701d03
+    mem_limit: 256m
+    pids_limit: 256
+    tmpfs:
+      - /config # Caddy's autosaved config; certificates live in /data
+    environment:
+      # One or more site addresses, comma-separated: a public name
+      # (Let's Encrypt), a tailnet name, "localhost", LAN IPs or *.local names
+      # (Caddy's internal CA). docker-compose.lan.yml fills it in for the LAN.
+      DOMAIN: ${DOMAIN:-localhost}
+      # Let's Encrypt's contact address; only used for a public DOMAIN. The
+      # default here (not just in the Caddyfile) matters: Compose would
+      # otherwise pass an empty string, which Caddy can't parse.
+      ACME_EMAIL: ${ACME_EMAIL:-admin@localhost}
+      # Where the proxy sends requests: the web container, which forwards the API.
+      APP_UPSTREAM: web:8080
+    ports:
+      - "${PROXY_BIND_IP:-0.0.0.0}:${PROXY_HTTP_PORT:-80}:80"
+      - "${PROXY_BIND_IP:-0.0.0.0}:${PROXY_HTTPS_PORT:-443}:443"
+    volumes:
+      - ./deploy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - ./deploy/template-app.caddy:/etc/caddy/template-app.caddy:ro
+      # Certificates and Caddy's internal CA. A named volume by default; on the
+      # server put it on the encrypted volume: PROXY_DATA_DIR=/srv/template-app/caddy
+      # (create it with mode 700; the proxy runs as root inside its container).
+      - ${PROXY_DATA_DIR:-caddy-data}:/data
+      # Tailnet-only host: the folder with `tailscale cert` output plus a
+      # tls.caddy naming the files. Empty by default (deploy/no-certs).
+      - ${TLS_DIR:-./deploy/no-certs}:/certs:ro
+    depends_on:
+      web:
+        condition: service_started
+    restart: unless-stopped
+
+volumes:
+  caddy-data:
